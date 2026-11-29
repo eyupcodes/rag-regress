@@ -35,6 +35,11 @@ class FakeClient:
         ('{"score": 0.75, "reason": "ok"}', 0.75),
         ('Sure! {"score": 1, "reason": "x"} hope that helps', 1.0),
         ('{"score": 0}', 0.0),
+        ('{"score": 0.8, "reason": "ok"} (see {rubric})', 0.8),
+        ('Verdict {"score": 0.5}\n\nNote: {x} and {y}', 0.5),
+        ('Thinking {a} then {"score": 0.4}', 0.4),
+        ('{"meta": 1} {"score": 0.3}', 0.3),
+        ('```json\n{"score": 1}\n```', 1.0),
     ],
 )
 def test_parse_score(reply: str, score: float) -> None:

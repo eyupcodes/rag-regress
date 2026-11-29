@@ -204,14 +204,33 @@ class JudgeCache:
 _JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
 
 
+def _verdict_object(reply: str) -> dict[str, object] | None:
+    """First JSON object in ``reply`` that has a ``score``, else the first object.
+
+    Scanning with ``raw_decode`` keeps a verdict usable when the reply has other
+    braces before or after it (``{"score": 1} (see {rubric})``).
+    """
+    decoder = json.JSONDecoder()
+    first: dict[str, object] | None = None
+    for match in re.finditer(r"\{", reply):
+        try:
+            value, _ = decoder.raw_decode(reply, match.start())
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict):
+            if "score" in value:
+                return value
+            first = first or value
+    return first
+
+
 def parse_score(reply: str) -> float:
-    match = _JSON_OBJECT.search(reply)
-    if not match:
+    if not _JSON_OBJECT.search(reply):
         raise JudgeError("reply contains no JSON object")
-    try:
-        score = json.loads(match.group(0))["score"]
-    except (json.JSONDecodeError, KeyError, TypeError):
-        raise JudgeError("reply is not JSON with a 'score'") from None
+    data = _verdict_object(reply)
+    if data is None or "score" not in data:
+        raise JudgeError("reply is not JSON with a 'score'")
+    score = data["score"]
     if isinstance(score, bool) or not isinstance(score, int | float):
         raise JudgeError("score is not a number")
     if not 0.0 <= score <= 1.0:
