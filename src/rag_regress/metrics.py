@@ -76,6 +76,9 @@ _PUNCT = re.compile(r"[^\w\s]", re.UNICODE)
 
 def normalise_answer(text: str) -> str:
     text = unicodedata.normalize("NFKC", text).casefold()
+    # casefold() turns the Turkish dotted capital "İ" into "i" + U+0307; drop
+    # the stray dot so "İSTANBUL" matches "istanbul" and is not split in two.
+    text = text.replace("i\u0307", "i")
     text = _PUNCT.sub(" ", text)
     return " ".join(text.split())
 
