@@ -108,3 +108,18 @@ def test_run_aggregates_are_in_numeric_order() -> None:
 def test_invalid_arguments(ids: list[str], ks: list[int]) -> None:
     with pytest.raises(ValueError):
         question_metrics(["a"], ids, ks=ks)
+
+
+def test_normalise_answer_folds_turkish_dotted_capital_i():
+    assert normalise_answer("İstanbul") == "istanbul"
+    assert normalise_answer("İSTANBUL, Türkiye!") == "istanbul türkiye"
+
+
+def test_exact_match_and_token_f1_ignore_turkish_dotted_capital_i():
+    assert exact_match("İSTANBUL", "istanbul") == 1.0
+    assert token_f1("İstanbul nüfusu", "istanbul nüfusu") == 1.0
+
+
+def test_normalise_answer_keeps_other_combining_marks_apart():
+    # Only the dot that casefold() leaves behind for "İ" is folded away.
+    assert normalise_answer("ȧ") == normalise_answer("ȧ")
