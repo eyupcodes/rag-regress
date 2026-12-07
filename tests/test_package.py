@@ -10,3 +10,15 @@ def test_package_ships_py_typed_marker() -> None:
     from importlib import resources
 
     assert resources.files("rag_regress").joinpath("py.typed").is_file()
+
+
+def test_version_matches_pyproject() -> None:
+    """``__version__`` must be bumped together with ``pyproject.toml``."""
+    import tomllib
+    from pathlib import Path
+
+    pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    declared = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"][
+        "version"
+    ]
+    assert rag_regress.__version__ == declared
