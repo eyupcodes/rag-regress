@@ -18,6 +18,7 @@ from typing import Annotated
 import typer
 from pydantic import ValidationError
 
+from . import __version__
 from .compare import DEFAULT_TOLERANCE, compare_runs, format_summary
 from .golden import GoldenSetError, load_golden_set
 from .judge import JudgeError, judge_from_env
@@ -90,8 +91,24 @@ def _write(path: Path, write: Callable[[], object]) -> None:
         raise typer.Exit(2) from None
 
 
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(f"rag-regress {__version__}")
+        raise typer.Exit()
+
+
 @app.callback()
-def main() -> None:
+def main(
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            help="Show the version and exit.",
+            callback=_version_callback,
+            is_eager=True,
+        ),
+    ] = False,
+) -> None:
     """Catch quality regressions in RAG pipelines."""
 
 

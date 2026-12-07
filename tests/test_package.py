@@ -22,3 +22,14 @@ def test_version_matches_pyproject() -> None:
         "version"
     ]
     assert rag_regress.__version__ == declared
+
+
+def test_cli_version_flag_prints_version_and_exits() -> None:
+    from typer.testing import CliRunner
+
+    from rag_regress.cli import app
+
+    result = CliRunner().invoke(app, ["--version"])
+
+    assert result.exit_code == 0
+    assert result.stdout.strip() == f"rag-regress {rag_regress.__version__}"
