@@ -232,6 +232,34 @@ def test_cli_run_checks_out_before_calling_the_pipeline(
     assert blocker.read_text(encoding="utf-8") == "x"
 
 
+def test_cli_run_reports_a_write_failure_after_the_pipeline_ran(
+    tmp_path: Path, monkeypatch
+) -> None:
+    (tmp_path / "my_rag.py").write_text(
+        "def search(query):\n    return ['a']\n", encoding="utf-8"
+    )
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text(json.dumps(ITEMS[0].model_dump()), encoding="utf-8")
+    out = tmp_path / "run.json"
+    monkeypatch.chdir(tmp_path)
+
+    def fail_save(self: RunResult, path: Path) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(RunResult, "save", fail_save)
+
+    result = CliRunner().invoke(
+        app,
+        ["run", "--golden", str(golden), "--pipeline", "my_rag:search"]
+        + ["--out", str(out)],
+    )
+
+    assert result.exit_code == 2, result.output
+    assert f"error: cannot write {out}: No space left on device" in result.output
+    assert "Traceback" not in result.output
+    assert not out.exists()
+
+
 def test_load_pipeline_reports_a_module_that_fails_on_import(
     tmp_path: Path, monkeypatch
 ) -> None:
