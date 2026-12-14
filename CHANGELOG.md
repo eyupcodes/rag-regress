@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A corrupt, non-object or unreadable `--judge-cache` file is reported as `error: <path>: ...` with exit 2 instead of a traceback with exit 1, which CI read as a regression (#71).
+
 ### Added
 
 - `rag-regress --version` prints the installed version, so bug reports and CI logs show which release ran (#67).
