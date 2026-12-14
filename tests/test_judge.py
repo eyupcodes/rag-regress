@@ -370,3 +370,67 @@ def test_client_reraises_connection_error_when_retries_run_out() -> None:
     with pytest.raises(httpx.ConnectError):
         client.complete("hello")
     assert len(slept) == 1
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("{bad", "not valid JSON"),
+        ("<<<<<<< HEAD\n{}\n", "not valid JSON"),
+        ("[]", "JSON object of string replies"),
+        ('{"k": 1}', "JSON object of string replies"),
+    ],
+)
+def test_invalid_cache_file_is_a_judge_error_naming_the_file(
+    tmp_path: Path, content: str, message: str
+) -> None:
+    path = tmp_path / "judge.json"
+    path.write_text(content, encoding="utf-8")
+
+    with pytest.raises(JudgeError, match=message) as excinfo:
+        JudgeCache(path)
+
+    assert str(path) in str(excinfo.value)
+
+
+def test_cache_file_that_is_not_utf8_is_a_judge_error(tmp_path: Path) -> None:
+    path = tmp_path / "judge.json"
+    path.write_bytes(b"\xff\xfe\x00")
+
+    with pytest.raises(JudgeError, match="not valid JSON"):
+        JudgeCache(path)
+
+
+def test_cache_path_that_is_a_directory_is_a_judge_error(tmp_path: Path) -> None:
+    with pytest.raises(JudgeError, match="cannot read judge cache"):
+        JudgeCache(tmp_path)
+
+
+def test_cache_file_with_a_byte_order_mark_is_read(tmp_path: Path) -> None:
+    path = tmp_path / "judge.json"
+    key = JudgeCache.key("m", "p")
+    path.write_text(json.dumps({key: "reply"}), encoding="utf-8-sig")
+
+    assert JudgeCache(path).get("m", "p") == "reply"
+
+
+def test_cli_reports_a_corrupt_judge_cache_as_a_usage_error(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("RAG_REGRESS_JUDGE_API_KEY", "k")
+    (tmp_path / "rag.py").write_text("def f(q):\n    return ['d']\n", encoding="utf-8")
+    golden = tmp_path / "g.jsonl"
+    golden.write_text('{"id": "q", "query": "x", "relevant_ids": ["d"]}\n')
+    cache = tmp_path / "c.json"
+    cache.write_text("{bad", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(
+        app,
+        ["run", "--golden", str(golden), "--pipeline", "rag:f", "--out", "o.json"]
+        + ["--judge-model", "gpt-x", "--judge-cache", str(cache)],
+    )
+
+    assert result.exit_code == 2
+    assert "c.json: judge cache is not valid JSON" in result.output
+    assert "Traceback" not in result.output
