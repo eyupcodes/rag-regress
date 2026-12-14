@@ -182,11 +182,29 @@ class JudgeCache:
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
-        self._data: dict[str, str] = (
-            json.loads(self.path.read_text(encoding="utf-8"))
-            if self.path.exists()
-            else {}
-        )
+        self._data: dict[str, str] = self._load()
+
+    def _load(self) -> dict[str, str]:
+        """Read the cache file; an invalid one is a ``JudgeError`` naming the path."""
+        if not self.path.exists():
+            return {}
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8-sig"))
+        except OSError as exc:
+            raise JudgeError(
+                f"{self.path}: cannot read judge cache ({exc.strerror or exc})"
+            ) from None
+        except ValueError as exc:  # invalid JSON or invalid UTF-8
+            raise JudgeError(
+                f"{self.path}: judge cache is not valid JSON ({exc})"
+            ) from None
+        if not isinstance(data, dict) or not all(
+            isinstance(value, str) for value in data.values()
+        ):
+            raise JudgeError(
+                f"{self.path}: judge cache must be a JSON object of string replies"
+            )
+        return data
 
     @staticmethod
     def key(model: str, prompt: str) -> str:
