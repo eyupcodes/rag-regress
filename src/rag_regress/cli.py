@@ -209,6 +209,13 @@ def compare(
             help="Also fail if p95 latency grows by more than this ratio, e.g. 0.5."
         ),
     ] = None,
+    allow_new_errors: Annotated[
+        bool,
+        typer.Option(
+            help="Do not fail when a question raises in the candidate but not "
+            "in the baseline."
+        ),
+    ] = False,
     update_baseline: Annotated[
         bool,
         typer.Option(
@@ -246,6 +253,7 @@ def compare(
             tolerances=_parse_overrides(tolerance_for or []),
             gate=metric,
             max_latency_increase=max_latency_increase,
+            fail_on_new_errors=not allow_new_errors,
         )
     except (OSError, ValidationError, ValueError) as exc:
         typer.echo(f"error: {exc}", err=True)

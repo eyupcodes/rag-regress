@@ -126,7 +126,14 @@ def compare_runs(
     tolerances: Mapping[str, float] | None = None,
     gate: Iterable[str] | None = None,
     max_latency_increase: float | None = None,
+    fail_on_new_errors: bool = True,
 ) -> Comparison:
+    """Compare two runs.
+
+    A question that raises in ``candidate`` but not in ``baseline`` fails the gate
+    unless ``fail_on_new_errors`` is false: a single crash is easily absorbed by
+    the tolerance on an average.
+    """
     if max_latency_increase is not None and not max_latency_increase >= 0:
         raise ValueError("max latency increase must be a number >= 0")
     given = [tolerance, *(tolerances or {}).values()]
@@ -215,7 +222,9 @@ def compare_runs(
             )
 
     return Comparison(
-        passed=not any(d.regressed for d in deltas) and not latency.regressed,
+        passed=not any(d.regressed for d in deltas)
+        and not latency.regressed
+        and not (fail_on_new_errors and newly_erroring),
         hit_metric=hit,
         metrics=deltas,
         newly_failing=newly_failing,

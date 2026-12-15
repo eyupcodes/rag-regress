@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `compare` now fails (exit 1) when a question raises in the candidate but not in the baseline, as the README already promised; before, one crash in a large golden set stayed inside the tolerance and passed. `--allow-new-errors` restores the old behaviour (#73).
 - A corrupt, non-object or unreadable `--judge-cache` file is reported as `error: <path>: ...` with exit 2 instead of a traceback with exit 1, which CI read as a regression (#71).
 
 ### Added

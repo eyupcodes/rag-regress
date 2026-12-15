@@ -422,3 +422,47 @@ def test_max_latency_increase_rejects_invalid_values(bad: float) -> None:
     run = make_run(ALL_RIGHT)
     with pytest.raises(ValueError, match="max latency increase"):
         compare_runs(run, run, max_latency_increase=bad)
+
+
+def test_a_newly_erroring_question_fails_even_within_tolerance() -> None:
+    base = make_run(ALL_RIGHT)
+    cand = make_run({**ALL_RIGHT, "q1": RuntimeError("boom")})
+
+    result = compare_runs(base, cand, tolerance=1)
+
+    assert not any(m.regressed for m in result.metrics)
+    assert result.newly_erroring == ["q1"]
+    assert result.passed is False
+    assert format_summary(result).startswith("FAIL")
+
+
+def test_new_errors_can_be_allowed() -> None:
+    base = make_run(ALL_RIGHT)
+    cand = make_run({**ALL_RIGHT, "q1": RuntimeError("boom")})
+
+    result = compare_runs(base, cand, tolerance=1, fail_on_new_errors=False)
+
+    assert result.newly_erroring == ["q1"]
+    assert result.passed is True
+
+
+def test_an_error_present_in_the_baseline_does_not_fail_the_gate() -> None:
+    broken = {**ALL_RIGHT, "q1": RuntimeError("boom")}
+
+    result = compare_runs(make_run(broken), make_run(broken), tolerance=1)
+
+    assert result.newly_erroring == []
+    assert result.passed is True
+
+
+def test_cli_new_errors_gate_and_opt_out(tmp_path: Path) -> None:
+    base = save(make_run(ALL_RIGHT), tmp_path / "b.json")
+    cand = save(
+        make_run({**ALL_RIGHT, "q1": RuntimeError("boom")}), tmp_path / "c.json"
+    )
+    args = ("--baseline", str(base), "--candidate", str(cand), "--tolerance", "1")
+
+    failed = invoke(*args)
+    assert failed.exit_code == 1
+    assert "newly erroring: q1" in failed.output
+    assert invoke(*args, "--allow-new-errors").exit_code == 0

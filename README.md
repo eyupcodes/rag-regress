@@ -57,6 +57,7 @@ FAIL: quality regressed
 | `--tolerance-for recall@5=0.05` | Per-metric override, repeatable |
 | `--metric hit@5` | Gate only these metrics (default: every metric in both runs) |
 | `--max-latency-increase 0.5` | Also fail if the candidate's p95 latency is more than 50% above the baseline's (off by default; latency depends on the machine) |
+| `--allow-new-errors` | Do not fail when a question raises in the candidate but not in the baseline (by default that fails the gate, even if the averages stay within tolerance) |
 | `--update-baseline` | Overwrite the baseline with the candidate, but only if nothing regressed |
 
 Add `--report-md report.md` to get a short Markdown report for a pull request comment: the verdict, a metric table with regressions on top, and the questions that changed. `--report-json report.json` writes the same comparison for other tools.
