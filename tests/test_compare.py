@@ -267,6 +267,24 @@ def test_cli_invalid_run_file_error_names_the_file(
     assert "validation error for" not in result.output
 
 
+def test_cli_run_file_question_without_hit_metric_is_invalid(tmp_path: Path) -> None:
+    # compare reads hit@K for every question; a missing one used to raise a
+    # KeyError traceback with exit 1, which CI reads as a regression.
+    good = save(make_run(ALL_RIGHT), tmp_path / "good.json")
+    data = json.loads(good.read_text(encoding="utf-8"))
+    del data["questions"][1]["metrics"]["hit@3"]
+    broken = tmp_path / "broken.json"
+    broken.write_text(json.dumps(data), encoding="utf-8")
+
+    result = invoke("--baseline", str(good), "--candidate", str(broken))
+
+    assert result.exit_code == 2
+    assert f"{broken}: not a valid run file" in result.output
+    assert "q2" in result.output
+    assert "hit@3" in result.output
+    assert "Traceback" not in result.output
+
+
 def test_cli_rejects_misspelled_tolerance_for(tmp_path: Path) -> None:
     base = save(make_run(ALL_RIGHT), tmp_path / "base.json")
     result = invoke(
