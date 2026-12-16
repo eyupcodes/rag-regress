@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, cast
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from .golden import GoldenItem
 from .judge import Judge
@@ -58,6 +58,16 @@ class RunResult(BaseModel):
     errors: int
     latency_ms_p50: Finite
     latency_ms_p95: Finite
+
+    @model_validator(mode="after")
+    def _questions_have_every_hit_metric(self) -> RunResult:
+        # ``compare`` reads hit@k of every question; catch a gap here so it is
+        # reported as an invalid run file instead of a KeyError later.
+        for question in self.questions:
+            for k in self.ks:
+                if f"hit@{k}" not in question.metrics:
+                    raise ValueError(f"question {question.id!r} has no hit@{k} metric")
+        return self
 
     def save(self, path: str | Path) -> None:
         Path(path).write_text(self.model_dump_json(indent=2) + "\n", encoding="utf-8")
