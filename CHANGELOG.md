@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `rag-regress compare` names the file when a run file is not UTF-8, missing or a directory (`error: <path>: ...`, exit 2), instead of a raw codec or OS error that does not say which of `--baseline`/`--candidate` is broken (#77).
 - `rag-regress compare` exits 2 with `not a valid run file` when a question lacks the `hit@k` metric of a listed cut-off, instead of a `KeyError` traceback with exit 1 that CI read as a regression (#75).
 - `compare` now fails (exit 1) when a question raises in the candidate but not in the baseline, as the README already promised; before, one crash in a large golden set stayed inside the tolerance and passed. `--allow-new-errors` restores the old behaviour (#73).
 - A corrupt, non-object or unreadable `--judge-cache` file is reported as `error: <path>: ...` with exit 2 instead of a traceback with exit 1, which CI read as a regression (#71).

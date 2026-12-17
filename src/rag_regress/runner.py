@@ -74,8 +74,13 @@ class RunResult(BaseModel):
 
     @classmethod
     def load(cls, path: str | Path) -> RunResult:
-        """Read a run file; raises ``ValueError`` naming the file if it is invalid."""
-        text = Path(path).read_text(encoding="utf-8-sig")
+        """Read a run file; raises ``ValueError`` naming the file if it is unusable."""
+        try:
+            text = Path(path).read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError:
+            raise ValueError(f"{path}: not valid UTF-8 text") from None
+        except OSError as exc:
+            raise ValueError(f"{path}: cannot read ({exc.strerror or exc})") from None
         try:
             return cls.model_validate_json(text)
         except ValidationError as exc:

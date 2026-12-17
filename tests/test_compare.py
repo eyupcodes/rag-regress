@@ -484,3 +484,21 @@ def test_cli_new_errors_gate_and_opt_out(tmp_path: Path) -> None:
     assert failed.exit_code == 1
     assert "newly erroring: q1" in failed.output
     assert invoke(*args, "--allow-new-errors").exit_code == 0
+
+
+@pytest.mark.parametrize("kind", ["not_utf8", "directory", "missing"])
+def test_cli_unreadable_run_file_error_names_the_file(
+    tmp_path: Path, kind: str
+) -> None:
+    good = save(make_run(ALL_RIGHT), tmp_path / "good.json")
+    bad = tmp_path / "bad.json"
+    if kind == "not_utf8":
+        bad.write_bytes(b"\xff\xfe\x00")
+    elif kind == "directory":
+        bad.mkdir()
+
+    result = invoke("--baseline", str(good), "--candidate", str(bad))
+
+    assert result.exit_code == 2
+    assert f"error: {bad}: " in result.output
+    assert "Traceback" not in result.output
