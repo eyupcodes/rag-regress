@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The composite action accepts `run-args`, extra options for `rag-regress run` such as `--k`, `--repeats` or `--judge-model`, like `compare-args` does for the compare step (#79).
 - `rag-regress --version` prints the installed version, so bug reports and CI logs show which release ran (#67).
 - The package ships a PEP 561 `py.typed` marker, so type checkers in downstream projects use rag-regress's annotations (#61).
 - The OpenAI-compatible judge client retries `429`/`5xx` replies and connection errors twice with exponential backoff (honouring a numeric `Retry-After`, capped at 30 s) instead of dropping the question's judge scores on the first hiccup; an HTTP error now reports the server's message in `judge_error` (#53).

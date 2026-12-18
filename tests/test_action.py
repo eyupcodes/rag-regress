@@ -18,10 +18,10 @@ pytestmark = pytest.mark.skipif(
 ACTION = Path(__file__).resolve().parent.parent / "action.yml"
 
 
-def _comment_script() -> str:
-    """The ``run`` block of the comment step, dedented, read without a YAML parser."""
+def _step_script(step_name: str) -> str:
+    """The ``run`` block of a step, dedented, read without a YAML parser."""
     lines = ACTION.read_text(encoding="utf-8").splitlines()
-    start = next(i for i, ln in enumerate(lines) if "Comment on the pull request" in ln)
+    start = next(i for i, ln in enumerate(lines) if step_name in ln)
     run = next(i for i in range(start, len(lines)) if lines[i].strip() == "run: |")
     block: list[str] = []
     for line in lines[run + 1 :]:
@@ -47,7 +47,15 @@ def _run(tmp_path: Path, gh_body: str) -> subprocess.CompletedProcess[str]:
         "REPORT": str(report),
     }
     return subprocess.run(
-        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", _comment_script()],
+        [
+            "bash",
+            "--noprofile",
+            "--norc",
+            "-eo",
+            "pipefail",
+            "-c",
+            _step_script("Comment on the pull request"),
+        ],
         env=env,
         capture_output=True,
         text=True,
@@ -68,3 +76,58 @@ def test_comment_step_does_not_fail_when_gh_is_forbidden(tmp_path: Path) -> None
     assert result.returncode == 0
     assert "::warning" in result.stdout
     assert "job summary" in result.stdout
+
+
+def _run_step(tmp_path: Path, run_args: str) -> list[str]:
+    """Run the 'Run the golden set' step with a fake ``rag-regress``; return argv."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "rag-regress"
+    fake.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$0.argv"\n', encoding="utf-8")
+    fake.chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "GOLDEN": "eval/golden.jsonl",
+        "PIPELINE": "app:answer",
+        "RUNNER_TEMP": str(tmp_path),
+        "RUN_ARGS": run_args,
+    }
+    result = subprocess.run(
+        [
+            "bash",
+            "--noprofile",
+            "--norc",
+            "-eo",
+            "pipefail",
+            "-c",
+            _step_script("Run the golden set"),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return (bin_dir / "rag-regress.argv").read_text(encoding="utf-8").splitlines()
+
+
+def test_run_step_passes_run_args_to_rag_regress(tmp_path: Path) -> None:
+    argv = _run_step(tmp_path, "--k 1 --k 10 --repeats 3")
+    assert argv[:1] == ["run"]
+    assert argv[argv.index("--golden") + 1] == "eval/golden.jsonl"
+    assert argv[argv.index("--pipeline") + 1] == "app:answer"
+    assert argv[-6:] == ["--k", "1", "--k", "10", "--repeats", "3"]
+
+
+def test_run_step_without_run_args_is_unchanged(tmp_path: Path) -> None:
+    argv = _run_step(tmp_path, "")
+    assert argv == [
+        "run",
+        "--golden",
+        "eval/golden.jsonl",
+        "--pipeline",
+        "app:answer",
+        "--out",
+        f"{tmp_path}/rag-regress-candidate.json",
+    ]

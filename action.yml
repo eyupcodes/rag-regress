@@ -18,6 +18,9 @@ inputs:
   working-directory:
     description: Directory to run in (your project root).
     default: "."
+  run-args:
+    description: Extra arguments for 'rag-regress run', e.g. "--k 1 --k 10 --repeats 3".
+    default: ""
   compare-args:
     description: Extra arguments for 'rag-regress compare', e.g. "--metric hit@5 --tolerance 0.05".
     default: ""
@@ -49,7 +52,12 @@ runs:
       env:
         GOLDEN: ${{ inputs.golden }}
         PIPELINE: ${{ inputs.pipeline }}
-      run: rag-regress run --golden "$GOLDEN" --pipeline "$PIPELINE" --out "$RUNNER_TEMP/rag-regress-candidate.json"
+        RUN_ARGS: ${{ inputs.run-args }}
+      run: |
+        # RUN_ARGS is split on spaces on purpose: it holds several options.
+        # shellcheck disable=SC2086
+        rag-regress run --golden "$GOLDEN" --pipeline "$PIPELINE" \
+          --out "$RUNNER_TEMP/rag-regress-candidate.json" $RUN_ARGS
 
     - name: Compare with the baseline
       id: compare
