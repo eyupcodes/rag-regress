@@ -1,4 +1,5 @@
 import json
+import sys
 from datetime import UTC
 from pathlib import Path
 
@@ -194,6 +195,25 @@ def test_cli_without_api_key_is_a_usage_error(tmp_path: Path, monkeypatch) -> No
 
     assert result.exit_code == 2
     assert "API_KEY" in result.output
+
+
+def test_missing_httpx_names_the_judge_extra(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("RAG_REGRESS_JUDGE_API_KEY", "k")
+    monkeypatch.setitem(sys.modules, "httpx", None)  # makes "import httpx" fail
+    with pytest.raises(JudgeError, match=r"rag-regress\[judge\]"):
+        judge_from_env("m")
+
+    (tmp_path / "rag.py").write_text("def f(q):\n    return ['d']\n", encoding="utf-8")
+    golden = tmp_path / "g.jsonl"
+    golden.write_text('{"id": "q", "query": "x", "relevant_ids": ["d"]}\n')
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(
+        app,
+        ["run", "--golden", str(golden), "--pipeline", "rag:f", "--out", "o.json"]
+        + ["--judge-model", "gpt-x"],
+    )
+    assert result.exit_code == 2
+    assert "pip install" in result.output
 
 
 @pytest.mark.parametrize(

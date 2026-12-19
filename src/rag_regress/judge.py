@@ -99,7 +99,12 @@ class OpenAICompatibleClient:
         max_retry_delay: float = 30.0,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        import httpx  # optional dependency: pip install "rag-regress[judge]"
+        try:
+            import httpx  # optional dependency: pip install "rag-regress[judge]"
+        except ImportError:
+            raise JudgeError(
+                'the LLM judge needs httpx: pip install "rag-regress[judge]"'
+            ) from None
 
         self.model = model
         self.max_retries = max(0, max_retries)

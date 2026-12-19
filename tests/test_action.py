@@ -131,3 +131,9 @@ def test_run_step_without_run_args_is_unchanged(tmp_path: Path) -> None:
         "--out",
         f"{tmp_path}/rag-regress-candidate.json",
     ]
+
+
+def test_install_step_includes_the_judge_extra() -> None:
+    # run-args may carry --judge-model, which needs httpx from the judge extra.
+    text = ACTION.read_text(encoding="utf-8")
+    assert '--quiet "$GITHUB_ACTION_PATH[judge]"' in text
