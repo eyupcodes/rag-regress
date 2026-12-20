@@ -298,3 +298,38 @@ def test_cli_run_exits_2_when_the_pipeline_module_fails_on_import(
     assert "error:" in result.output
     assert "RuntimeError: no index" in result.output
     assert "Traceback" not in result.output
+
+
+def test_async_pipeline_is_awaited_and_scored():
+    async def pipeline(query):
+        return {"retrieved_ids": ["a"] if query == "alpha" else ["x"], "answer": "Beta"}
+
+    result = run_pipeline(ITEMS, pipeline)
+    assert result.errors == 0
+    assert result.questions[0].metrics["hit@1"] == 1.0
+    assert result.questions[1].metrics["hit@1"] == 0.0
+    assert result.questions[1].answer == "Beta"
+
+
+def test_async_pipeline_error_is_recorded_per_question():
+    async def pipeline(query):
+        raise RuntimeError("index offline")
+
+    result = run_pipeline(ITEMS, pipeline)
+    assert result.errors == 2
+    assert result.questions[0].error == "RuntimeError: index offline"
+
+
+def test_async_pipeline_works_inside_a_running_event_loop():
+    import asyncio
+
+    async def pipeline(query):
+        await asyncio.sleep(0)
+        return ["a"]
+
+    async def main():
+        return run_pipeline(ITEMS[:1], pipeline)
+
+    result = asyncio.run(main())
+    assert result.errors == 0
+    assert result.questions[0].metrics["hit@1"] == 1.0
