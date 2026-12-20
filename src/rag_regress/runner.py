@@ -1,6 +1,7 @@
 """Run a user's pipeline over the golden set and record per-question results.
 
-The pipeline is any callable ``f(query: str)`` that returns one of:
+The pipeline is any callable ``f(query: str)`` (or ``async def``, which is
+awaited) that returns one of:
 
 - a list of retrieved document ids;
 - a mapping with ``retrieved_ids`` and optionally ``answer``;
@@ -13,11 +14,14 @@ reason to abort the whole run.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import importlib
+import inspect
 import statistics
 import time
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -163,6 +167,24 @@ def _parse_contexts(output: Any) -> list[str] | None:
     return list(contexts)
 
 
+def _resolve(output: Any) -> Any:
+    """Await the result of an ``async def`` pipeline; pass other output through."""
+    if not inspect.isawaitable(output):
+        return output
+
+    async def wait() -> Any:
+        return await output
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(wait())
+    # Called from inside a running loop (programmatic use): asyncio.run would
+    # refuse, so give the coroutine its own loop in a worker thread.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, wait()).result()
+
+
 @dataclass
 class _Attempt:
     ids: list[str]
@@ -176,7 +198,7 @@ def _call(item: GoldenItem, pipeline: Pipeline, clock: Callable[[], float]) -> _
     started = clock()
     error: str | None = None
     try:
-        output = pipeline(item.query)
+        output = _resolve(pipeline(item.query))
         ids, answer = _parse_output(output)
         contexts = _parse_contexts(output)
     except Exception as exc:  # the pipeline is user code: record, don't abort
