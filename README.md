@@ -33,6 +33,8 @@ rag-regress run --golden examples/golden.jsonl     --pipeline examples.toy_rag:s
 - a mapping: `{"retrieved_ids": [...], "answer": "..."}`
 - an object with `retrieved_ids` and, optionally, `answer` attributes
 
+The callable may be an `async def`; `rag-regress` awaits it for each question, and the measured latency includes the wait.
+
 If a question raises or returns something else, the error is recorded for that question and it scores as an empty retrieval. A crash counts as a regression; it does not abort the run. The run file holds per-question ids, answers, latency, errors and metrics, plus the averages and p50/p95 latency.
 
 ## Gate a change in CI

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `rag-regress run` and `run_pipeline` accept an `async def` pipeline and await it for every question; before, each question was recorded as `unsupported pipeline output: coroutine` (#83).
+
 ### Fixed
 
 - `rag-regress run --judge-model` without `httpx` says to `pip install "rag-regress[judge]"` instead of `No module named 'httpx'`, and the composite action installs that extra so `run-args: --judge-model ...` works (#81).
