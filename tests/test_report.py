@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -244,3 +245,29 @@ def test_cli_run_refuses_out_that_is_the_golden_set(tmp_path: Path) -> None:
     assert result.exit_code == 2, result.output
     assert "--out must not be the same file as --golden" in result.output
     assert golden.read_text(encoding="utf-8") == '{"id": "q1"}\n'
+
+
+def test_tag_with_a_pipe_does_not_add_a_table_column() -> None:
+    slices = [
+        SliceDelta(tag="a|b", questions=2, baseline=1.0, candidate=0.5, delta=-0.5)
+    ]
+
+    markdown = render_markdown(comparison(slices=slices))
+
+    row = next(line for line in markdown.splitlines() if "a\\|b" in line)
+    assert row.startswith("| `a\\|b` | 2 |")
+    assert len(re.split(r"(?<!\\)\|", row)) - 2 == 5
+
+
+def test_code_spans_survive_backticks_and_line_breaks() -> None:
+    markdown = render_markdown(
+        comparison(
+            passed=False,
+            newly_failing=["a`b", "`edge`", "two\nlines", "x``y"],
+        )
+    )
+
+    assert "``a`b``" in markdown
+    assert "`` `edge` ``" in markdown
+    assert "`two lines`" in markdown
+    assert "```x``y```" in markdown
