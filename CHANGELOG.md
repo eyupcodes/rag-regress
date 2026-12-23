@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Markdown report writes tags and question ids as code spans that survive `|`, backticks and line breaks: a tag such as `billing|refunds` no longer adds a column to the **By tag** table, and an id with a backtick no longer closes its code span early (#85).
 - `rag-regress run --judge-model` without `httpx` says to `pip install "rag-regress[judge]"` instead of `No module named 'httpx'`, and the composite action installs that extra so `run-args: --judge-model ...` works (#81).
 - `rag-regress compare` names the file when a run file is not UTF-8, missing or a directory (`error: <path>: ...`, exit 2), instead of a raw codec or OS error that does not say which of `--baseline`/`--candidate` is broken (#77).
 - `rag-regress compare` exits 2 with `not a valid run file` when a question lacks the `hit@k` metric of a listed cut-off, instead of a `KeyError` traceback with exit 1 that CI read as a regression (#75).

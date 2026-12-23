@@ -8,6 +8,7 @@ own comment instead of posting a new one on every push.
 from __future__ import annotations
 
 import json
+import re
 
 from .compare import Comparison
 
@@ -19,10 +20,26 @@ def _fmt(value: float) -> str:
     return f"{value:.3f}"
 
 
+def _code(text: str, *, table: bool = False) -> str:
+    """An inline code span for free text such as a tag or a question id.
+
+    Whitespace runs, line breaks included, collapse to one space so the text stays
+    on one line. Text with backticks gets a fence longer than any run inside it,
+    and in a table cell a pipe is escaped so it cannot add a column.
+    """
+    text = " ".join(text.split())
+    if table:
+        text = text.replace("|", "\\|")
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * (longest + 1)
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{pad}{text}{pad}{fence}"
+
+
 def _question_list(title: str, ids: list[str]) -> list[str]:
     if not ids:
         return []
-    items = ", ".join(f"`{qid}`" for qid in ids)
+    items = ", ".join(_code(qid) for qid in ids)
     if len(ids) <= COLLAPSE_AFTER:
         return [f"**{title}** ({len(ids)}): {items}", ""]
     return [
@@ -97,7 +114,7 @@ def render_markdown(result: Comparison, *, title: str = "rag-regress") -> str:
             "|---|---:|---:|---:|---:|",
         ]
         lines += [
-            f"| `{s.tag}` | {s.questions} | {_fmt(s.baseline)} "
+            f"| {_code(s.tag, table=True)} | {s.questions} | {_fmt(s.baseline)} "
             f"| {_fmt(s.candidate)} | {s.delta:+.3f} |"
             for s in result.slices
         ]
