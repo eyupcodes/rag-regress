@@ -61,6 +61,7 @@ def render_markdown(result: Comparison, *, title: str = "rag-regress") -> str:
         names = [f"`{m.name}`" for m in regressed]
         if result.latency is not None and result.latency.regressed:
             names.append("p95 latency")
+        names += [f"tag {_code(s.tag)}" for s in result.slice_regressions]
         verdict = f"❌ **{title}: regression** in {', '.join(names)}."
 
     lines = [MARKER, verdict, ""]
@@ -107,15 +108,22 @@ def render_markdown(result: Comparison, *, title: str = "rag-regress") -> str:
         ]
 
     if result.slices:
+        gated = result.max_slice_drop is not None
+        note = (
+            f"fails on a drop above {result.max_slice_drop:g}"
+            if gated
+            else "informational, not gated"
+        )
         lines += [
-            f"**By tag** ({result.hit_metric}, informational, not gated)",
+            f"**By tag** ({result.hit_metric}, {note})",
             "",
-            "| Tag | Questions | Baseline | Candidate | Δ |",
-            "|---|---:|---:|---:|---:|",
+            "| Tag | Questions | Baseline | Candidate | Δ |" + (" |" if gated else ""),
+            "|---|---:|---:|---:|---:|" + (":-:|" if gated else ""),
         ]
         lines += [
             f"| {_code(s.tag, table=True)} | {s.questions} | {_fmt(s.baseline)} "
             f"| {_fmt(s.candidate)} | {s.delta:+.3f} |"
+            + (f" {'❌' if s.regressed else ''} |" if gated else "")
             for s in result.slices
         ]
         lines.append("")

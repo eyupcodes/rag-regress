@@ -502,3 +502,64 @@ def test_cli_unreadable_run_file_error_names_the_file(
     assert result.exit_code == 2
     assert f"error: {bad}: " in result.output
     assert "Traceback" not in result.output
+
+
+def _billing_drop() -> tuple[RunResult, RunResult]:
+    broken = {**ALL_RIGHT, "q1": ["d9"]}
+    return tagged_run(ALL_RIGHT, TAGS), tagged_run(broken, TAGS)
+
+
+def test_max_slice_drop_fails_when_one_tag_drops_too_far() -> None:
+    base, cand = _billing_drop()
+
+    result = compare_runs(
+        base, cand, gate=["hit@3"], tolerance=1.0, max_slice_drop=0.25
+    )
+
+    assert not result.passed
+    assert [s.tag for s in result.slice_regressions] == ["billing"]
+    assert result.regressions == []  # the averages stayed inside the tolerance
+    text = format_summary(result)
+    assert text.startswith("FAIL")
+    assert "by tag (hit@3, fails on a drop above 0.25):" in text
+    assert "billing: 1.000 -> 0.500 (-0.500, 2 questions) REGRESSED" in text
+    assert "faq: 1.000 -> 1.000 (+0.000, 2 questions)\n" in text + "\n"
+
+
+def test_max_slice_drop_allows_a_drop_equal_to_the_limit() -> None:
+    base, cand = _billing_drop()
+
+    result = compare_runs(base, cand, gate=["hit@3"], tolerance=1.0, max_slice_drop=0.5)
+
+    assert result.passed
+    assert result.slice_regressions == []
+
+
+def test_slices_do_not_gate_without_max_slice_drop() -> None:
+    base, cand = _billing_drop()
+
+    result = compare_runs(base, cand, gate=["hit@3"], tolerance=1.0)
+
+    assert result.passed
+    assert result.max_slice_drop is None
+    assert all(not s.regressed for s in result.slices)
+
+
+@pytest.mark.parametrize("bad", [-0.1, float("nan")])
+def test_max_slice_drop_rejects_invalid_values(bad: float) -> None:
+    run = make_run(ALL_RIGHT)
+    with pytest.raises(ValueError, match="max slice drop"):
+        compare_runs(run, run, max_slice_drop=bad)
+
+
+def test_cli_max_slice_drop_gates_exit_code(tmp_path: Path) -> None:
+    base_run, cand_run = _billing_drop()
+    base = save(base_run, tmp_path / "b.json")
+    cand = save(cand_run, tmp_path / "c.json")
+    common = ("--baseline", str(base), "--candidate", str(cand), "--tolerance", "1")
+
+    assert invoke(*common).exit_code == 0
+    gated = invoke(*common, "--max-slice-drop", "0.2")
+    assert gated.exit_code == 1
+    assert "billing" in gated.output and "REGRESSED" in gated.output
+    assert invoke(*common, "--max-slice-drop", "-1").exit_code == 2
