@@ -271,3 +271,27 @@ def test_code_spans_survive_backticks_and_line_breaks() -> None:
     assert "`` `edge` ``" in markdown
     assert "`two lines`" in markdown
     assert "```x``y```" in markdown
+
+
+def test_markdown_marks_regressed_slices_when_gated() -> None:
+    slices = [
+        SliceDelta(
+            tag="billing",
+            questions=2,
+            baseline=1.0,
+            candidate=0.5,
+            delta=-0.5,
+            regressed=True,
+        ),
+        SliceDelta(tag="faq", questions=3, baseline=0.6, candidate=0.6, delta=0.0),
+    ]
+    result = comparison(slices=slices, max_slice_drop=0.2, passed=False)
+
+    text = render_markdown(result)
+
+    assert "regression** in tag `billing`." in text
+    assert "**By tag** (hit@5, fails on a drop above 0.2)" in text
+    assert "| Tag | Questions | Baseline | Candidate | Δ | |" in text
+    assert "| `billing` | 2 | 1.000 | 0.500 | -0.500 | ❌ |" in text
+    assert "| `faq` | 3 | 0.600 | 0.600 | +0.000 |  |" in text
+    assert json.loads(render_json(result))["max_slice_drop"] == 0.2
