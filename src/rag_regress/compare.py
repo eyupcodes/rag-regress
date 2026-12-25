@@ -14,6 +14,10 @@ larger than the tolerance, so run-to-run noise in a nondeterministic pipeline
 is not reported as a regression, while a drop well beyond it still is.
 Questions whose hit rate is strictly between 0 and 1 in the candidate are
 listed as flaky.
+
+Tag slices are informational unless the caller sets ``max_slice_drop``: then a
+tag whose hit rate drops by more than that fails the comparison, so a topic
+that matters cannot regress behind a steady average.
 """
 
 from __future__ import annotations
@@ -49,6 +53,7 @@ class SliceDelta(BaseModel):
     baseline: float
     candidate: float
     delta: float
+    regressed: bool = False
 
 
 class LatencyDelta(BaseModel):
@@ -71,6 +76,7 @@ class Comparison(BaseModel):
     newly_erroring: list[str]
     flaky: list[str] = []
     slices: list[SliceDelta] = []
+    max_slice_drop: float | None = None
     latency: LatencyDelta | None = None
     only_in_baseline: list[str]
     only_in_candidate: list[str]
@@ -79,6 +85,10 @@ class Comparison(BaseModel):
     @property
     def regressions(self) -> list[MetricDelta]:
         return [m for m in self.metrics if m.regressed]
+
+    @property
+    def slice_regressions(self) -> list[SliceDelta]:
+        return [s for s in self.slices if s.regressed]
 
 
 def _standard_error(samples: list[float] | None) -> float:
@@ -92,10 +102,12 @@ def _tag_slices(
     base_q: Mapping[str, QuestionResult],
     cand_q: Mapping[str, QuestionResult],
     hit: str,
+    max_drop: float | None = None,
 ) -> list[SliceDelta]:
     """Mean ``hit`` per tag over the questions both runs answered, worst drop first.
 
-    A question with several tags counts once in each of its tags. Slices never gate.
+    A question with several tags counts once in each of its tags. A slice is
+    marked ``regressed`` only when ``max_drop`` is given and its drop exceeds it.
     """
     by_tag: dict[str, list[str]] = {}
     for qid, after in cand_q.items():
@@ -113,6 +125,8 @@ def _tag_slices(
                 baseline=mean_before,
                 candidate=mean_after,
                 delta=mean_after - mean_before,
+                regressed=max_drop is not None
+                and round(mean_before - mean_after, 12) > max_drop,
             )
         )
     return sorted(slices, key=lambda s: (s.delta, s.tag))
@@ -126,6 +140,7 @@ def compare_runs(
     tolerances: Mapping[str, float] | None = None,
     gate: Iterable[str] | None = None,
     max_latency_increase: float | None = None,
+    max_slice_drop: float | None = None,
     fail_on_new_errors: bool = True,
 ) -> Comparison:
     """Compare two runs.
@@ -136,6 +151,8 @@ def compare_runs(
     """
     if max_latency_increase is not None and not max_latency_increase >= 0:
         raise ValueError("max latency increase must be a number >= 0")
+    if max_slice_drop is not None and not max_slice_drop >= 0:
+        raise ValueError("max slice drop must be a number >= 0")
     given = [tolerance, *(tolerances or {}).values()]
     if any(math.isnan(t) for t in given):
         # NaN compares false with everything, which would switch the gate off.
@@ -204,6 +221,8 @@ def compare_runs(
             "the golden set changed between the runs; averages may not be comparable"
         )
 
+    slices = _tag_slices(base_q, cand_q, hit, max_slice_drop)
+
     latency = LatencyDelta(
         baseline_p50_ms=baseline.latency_ms_p50,
         candidate_p50_ms=candidate.latency_ms_p50,
@@ -224,6 +243,7 @@ def compare_runs(
     return Comparison(
         passed=not any(d.regressed for d in deltas)
         and not latency.regressed
+        and not any(s.regressed for s in slices)
         and not (fail_on_new_errors and newly_erroring),
         hit_metric=hit,
         metrics=deltas,
@@ -231,7 +251,8 @@ def compare_runs(
         newly_passing=newly_passing,
         newly_erroring=newly_erroring,
         flaky=[q.id for q in candidate.questions if 0.0 < q.metrics[hit] < 1.0],
-        slices=_tag_slices(base_q, cand_q, hit),
+        slices=slices,
+        max_slice_drop=max_slice_drop,
         latency=latency,
         only_in_baseline=sorted(set(base_q) - set(cand_q)),
         only_in_candidate=sorted(set(cand_q) - set(base_q)),
@@ -273,10 +294,16 @@ def format_summary(result: Comparison) -> str:
         if ids:
             lines.append(f"  {label}: {', '.join(ids)}")
     if result.slices:
-        lines.append(f"  by tag ({result.hit_metric}, not gated):")
+        gate = (
+            "not gated"
+            if result.max_slice_drop is None
+            else f"fails on a drop above {result.max_slice_drop:g}"
+        )
+        lines.append(f"  by tag ({result.hit_metric}, {gate}):")
         lines.extend(
             f"    {s.tag}: {s.baseline:.3f} -> {s.candidate:.3f} "
             f"({s.delta:+.3f}, {s.questions} questions)"
+            f"{' REGRESSED' if s.regressed else ''}"
             for s in result.slices
         )
     lines.extend(f"  warning: {w}" for w in result.warnings)

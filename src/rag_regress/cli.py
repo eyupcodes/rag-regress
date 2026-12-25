@@ -209,6 +209,13 @@ def compare(
             help="Also fail if p95 latency grows by more than this ratio, e.g. 0.5."
         ),
     ] = None,
+    max_slice_drop: Annotated[
+        float | None,
+        typer.Option(
+            help="Also fail if the hit rate of any tag drops by more than this "
+            "(absolute), e.g. 0.2."
+        ),
+    ] = None,
     allow_new_errors: Annotated[
         bool,
         typer.Option(
@@ -253,6 +260,7 @@ def compare(
             tolerances=_parse_overrides(tolerance_for or []),
             gate=metric,
             max_latency_increase=max_latency_increase,
+            max_slice_drop=max_slice_drop,
             fail_on_new_errors=not allow_new_errors,
         )
     except (OSError, ValidationError, ValueError) as exc:
