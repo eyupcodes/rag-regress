@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `rag-regress compare --max-slice-drop X` (and `compare_runs(max_slice_drop=...)`) fails the comparison when the `hit@K` rate of any tag drops by more than `X`, so a critical topic cannot regress behind a steady average; slices stay informational by default, regressed tags are marked in the summary, Markdown report and JSON (#87).
 - `rag-regress run` and `run_pipeline` accept an `async def` pipeline and await it for every question; before, each question was recorded as `unsupported pipeline output: coroutine` (#83).
 
 ### Fixed
