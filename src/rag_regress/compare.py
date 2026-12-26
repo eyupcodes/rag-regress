@@ -4,6 +4,9 @@ A metric regresses when the candidate mean is lower than the baseline mean by
 more than its tolerance (absolute, default 0.02). Every metric present in
 both runs is gated unless the caller names a subset.
 
+A metric that only one run has (the judge failed in the candidate, a different
+set of cut-offs) cannot be compared; it is reported as a warning, not gated.
+
 Averages can hide a question that went from right to wrong while another went
 the other way, so the comparison also lists per-question changes, judged by
 ``hit@K`` at the largest cut-off both runs share.
@@ -212,6 +215,18 @@ def compare_runs(
             newly_erroring.append(qid)
 
     warnings = []
+    if gate is None:
+        # A metric only one run has is not gated; say so, or a candidate that
+        # lost its judge scores would pass as if nothing were missing.
+        for label, only in (
+            ("baseline", set(baseline.aggregates) - set(candidate.aggregates)),
+            ("candidate", set(candidate.aggregates) - set(baseline.aggregates)),
+        ):
+            if only:
+                names_text = ", ".join(sorted(only, key=metric_sort_key))
+                warnings.append(
+                    f"metrics only in the {label} (not gated): {names_text}"
+                )
     if (
         baseline.golden_sha256
         and candidate.golden_sha256

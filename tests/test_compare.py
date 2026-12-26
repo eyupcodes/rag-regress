@@ -563,3 +563,28 @@ def test_cli_max_slice_drop_gates_exit_code(tmp_path: Path) -> None:
     assert gated.exit_code == 1
     assert "billing" in gated.output and "REGRESSED" in gated.output
     assert invoke(*common, "--max-slice-drop", "-1").exit_code == 2
+
+
+def test_metrics_present_in_only_one_run_are_reported_as_not_gated() -> None:
+    base = make_run(ALL_RIGHT)
+    base.aggregates["judge_relevance"] = 0.9
+    base.aggregates["judge_faithfulness"] = 0.8
+    cand = make_run(ALL_RIGHT)
+    cand.aggregates["token_f1"] = 1.0
+
+    result = compare_runs(base, cand)
+
+    assert result.passed
+    assert result.warnings == [
+        "metrics only in the baseline (not gated): judge_faithfulness, judge_relevance",
+        "metrics only in the candidate (not gated): token_f1",
+    ]
+    assert "warning: metrics only in the baseline" in format_summary(result)
+
+
+def test_no_warning_when_both_runs_have_the_same_metrics_or_a_gate_is_given() -> None:
+    base, cand = make_run(ALL_RIGHT), make_run(ALL_RIGHT)
+    assert compare_runs(base, cand).warnings == []
+
+    base.aggregates["judge_relevance"] = 0.9
+    assert compare_runs(base, cand, gate=["hit@3"]).warnings == []
