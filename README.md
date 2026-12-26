@@ -68,7 +68,7 @@ Add `--report-md report.md` to get a short Markdown report for a pull request co
 
 If your golden questions carry `tags`, `compare` also prints a **by tag** section: the `hit@K` rate of each tag in both runs, worst drop first, so a regression confined to one topic is visible even when the overall average barely moves. Slices are informational by default. `--max-slice-drop 0.2` (absolute, `compare_runs(max_slice_drop=...)` in Python) makes `compare` exit 1 when the hit rate of any tag drops by more than 0.2, even if the overall average is within tolerance; the regressed tags are marked `REGRESSED` in the summary and named in the Markdown verdict. From the composite action, pass it through `compare-args`. Slices are included in `--report-md` and `--report-json` (`slices`).
 
-Exit codes: `0` pass, `1` regression, `2` bad input. A warning is printed when the golden set changed between the two runs.
+Exit codes: `0` pass, `1` regression, `2` bad input. A warning is printed when the golden set changed between the two runs. A warning also lists metrics that only one of the runs has (for example `judge_relevance` when the judge failed in the candidate): they cannot be compared, so they are not gated.
 
 ### Nondeterministic pipelines
 
