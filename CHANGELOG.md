@@ -7,13 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
 
 - `rag-regress compare --max-slice-drop X` (and `compare_runs(max_slice_drop=...)`) fails the comparison when the `hit@K` rate of any tag drops by more than `X`, so a critical topic cannot regress behind a steady average; slices stay informational by default, regressed tags are marked in the summary, Markdown report and JSON (#87).
 - `rag-regress run` and `run_pipeline` accept an `async def` pipeline and await it for every question; before, each question was recorded as `unsupported pipeline output: coroutine` (#83).
 
 ### Fixed
 
+- The judge API key is stripped of surrounding whitespace (such as a trailing newline from a secret store), instead of every judged question failing with `Illegal header value`; a key that still contains whitespace or control characters stops the run with an error naming the environment variable (#91).
 - `rag-regress compare` warns about metrics that only one run has (such as judge scores lost because the judge failed in the candidate) instead of silently leaving them out of the gate; the verdict is unchanged (#89).
 - The Markdown report writes tags and question ids as code spans that survive `|`, backticks and line breaks: a tag such as `billing|refunds` no longer adds a column to the **By tag** table, and an id with a backtick no longer closes its code span early (#85).
 - `rag-regress run --judge-model` without `httpx` says to `pip install "rag-regress[judge]"` instead of `No module named 'httpx'`, and the composite action installs that extra so `run-args: --judge-model ...` works (#81).
