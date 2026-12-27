@@ -179,6 +179,41 @@ def test_judge_from_env_needs_a_key(monkeypatch, tmp_path: Path) -> None:
     assert judge_from_env("m").cache is None
 
 
+def _capture_api_key(monkeypatch) -> list[str]:
+    keys: list[str] = []
+
+    class FakeClient:
+        def __init__(self, model: str, *, api_key: str, base_url: str) -> None:
+            keys.append(api_key)
+
+    monkeypatch.setattr("rag_regress.judge.OpenAICompatibleClient", FakeClient)
+    return keys
+
+
+def test_judge_from_env_strips_the_key(monkeypatch) -> None:
+    keys = _capture_api_key(monkeypatch)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("RAG_REGRESS_JUDGE_API_KEY", "  sk-abc\r\n")
+    judge_from_env("m")
+    assert keys == ["sk-abc"]
+
+
+def test_judge_from_env_falls_back_when_the_first_key_is_blank(monkeypatch) -> None:
+    keys = _capture_api_key(monkeypatch)
+    monkeypatch.setenv("RAG_REGRESS_JUDGE_API_KEY", "\n")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-real\n")
+    judge_from_env("m")
+    assert keys == ["sk-real"]
+
+
+@pytest.mark.parametrize("key", ["sk abc", "sk-\x07abc", "sk-\tabc"])
+def test_judge_from_env_rejects_a_key_with_inner_whitespace(monkeypatch, key) -> None:
+    monkeypatch.delenv("RAG_REGRESS_JUDGE_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", key)
+    with pytest.raises(JudgeError, match="OPENAI_API_KEY contains whitespace"):
+        judge_from_env("m")
+
+
 def test_cli_without_api_key_is_a_usage_error(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("RAG_REGRESS_JUDGE_API_KEY", raising=False)
