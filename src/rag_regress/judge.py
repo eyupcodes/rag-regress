@@ -314,11 +314,17 @@ def judge_from_env(
     model: str, *, base_url: str | None = None, cache_path: str | Path | None = None
 ) -> Judge:
     """Build a judge for the CLI; the API key comes from the environment."""
-    api_key = os.environ.get("RAG_REGRESS_JUDGE_API_KEY") or os.environ.get(
-        "OPENAI_API_KEY"
-    )
+    api_key_env = "RAG_REGRESS_JUDGE_API_KEY"
+    # A key copied from a file or secret store often ends in a newline, which is
+    # an illegal header value; strip it instead of failing every question.
+    api_key = os.environ.get(api_key_env, "").strip()
+    if not api_key:
+        api_key_env = "OPENAI_API_KEY"
+        api_key = os.environ.get(api_key_env, "").strip()
     if not api_key:
         raise JudgeError("set RAG_REGRESS_JUDGE_API_KEY or OPENAI_API_KEY")
+    if any(char.isspace() or not char.isprintable() for char in api_key):
+        raise JudgeError(f"{api_key_env} contains whitespace or control characters")
     client = OpenAICompatibleClient(
         model,
         api_key=api_key,
