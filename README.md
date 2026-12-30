@@ -158,7 +158,7 @@ For every question and every cut-off `k` (default 1, 3, 5, 10):
 | `ndcg@k` | Rank-aware score with binary relevance |
 | `exact_match`, `token_f1` | Only when the item has a `reference_answer` |
 
-A document returned twice counts once, at its first position. Answers are compared after Unicode case folding and punctuation removal; articles are not stripped, so the rules are the same in every language.
+A document returned twice counts once, at its first position. Answers are compared after Unicode case folding (the Turkish `İ` and dotless `ı` count as `i`) and punctuation removal; articles are not stripped, so the rules are the same in every language.
 
 ## Design principles
 
