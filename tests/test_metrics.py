@@ -120,6 +120,15 @@ def test_exact_match_and_token_f1_ignore_turkish_dotted_capital_i():
     assert token_f1("İstanbul nüfusu", "istanbul nüfusu") == 1.0
 
 
+def test_normalise_answer_folds_turkish_dotless_i():
+    assert normalise_answer("ISPARTA") == normalise_answer("ısparta") == "isparta"
+
+
+def test_exact_match_and_token_f1_ignore_turkish_dotless_i():
+    assert exact_match("ISPARTA", "ısparta") == 1.0
+    assert token_f1("ISPARTA gülü", "ısparta gülü") == 1.0
+
+
 def test_normalise_answer_keeps_other_combining_marks_apart():
     # Only the dot that casefold() leaves behind for "İ" is folded away.
     assert normalise_answer("ȧ") == normalise_answer("ȧ")

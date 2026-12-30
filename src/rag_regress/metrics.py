@@ -79,6 +79,9 @@ def normalise_answer(text: str) -> str:
     # casefold() turns the Turkish dotted capital "İ" into "i" + U+0307; drop
     # the stray dot so "İSTANBUL" matches "istanbul" and is not split in two.
     text = text.replace("i\u0307", "i")
+    # The dotless "ı" is what Turkish lowercasing makes of "I": fold it too, so
+    # "ısparta" matches "ISPARTA". Words that differ only in ı/i are not told apart.
+    text = text.replace("\u0131", "i")
     text = _PUNCT.sub(" ", text)
     return " ".join(text.split())
 
