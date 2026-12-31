@@ -64,10 +64,16 @@ class RunResult(BaseModel):
     latency_ms_p95: Finite
 
     @model_validator(mode="after")
-    def _questions_have_every_hit_metric(self) -> RunResult:
+    def _questions_are_consistent(self) -> RunResult:
         # ``compare`` reads hit@k of every question; catch a gap here so it is
         # reported as an invalid run file instead of a KeyError later.
+        seen: set[str] = set()
         for question in self.questions:
+            # ``compare`` indexes questions by id: a repeated id would let the
+            # last entry silently replace the others and hide a failure.
+            if question.id in seen:
+                raise ValueError(f"duplicate question id {question.id!r}")
+            seen.add(question.id)
             for k in self.ks:
                 if f"hit@{k}" not in question.metrics:
                     raise ValueError(f"question {question.id!r} has no hit@{k} metric")
