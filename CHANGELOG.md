@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `rag-regress compare` exits 2 with `not a valid run file` when a run file lists the same question id twice, instead of letting the last entry silently replace the others and hide a failing question (#95).
 - `exact_match` and `token_f1` fold the Turkish dotless `ı` to `i`, so `ısparta` matches `ISPARTA`; words that differ only in `ı` versus `i` are no longer told apart (#93).
 - The judge API key is stripped of surrounding whitespace (such as a trailing newline from a secret store), instead of every judged question failing with `Illegal header value`; a key that still contains whitespace or control characters stops the run with an error naming the environment variable (#91).
 - `rag-regress compare` warns about metrics that only one run has (such as judge scores lost because the judge failed in the candidate) instead of silently leaving them out of the gate; the verdict is unchanged (#89).
