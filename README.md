@@ -27,6 +27,8 @@ rag-regress run --golden examples/golden.jsonl     --pipeline examples.toy_rag:s
 4 questions, 0 errors. hit@5=1.000, recall@5=1.000, mrr@10=1.000, token_f1=1.000
 ```
 
+`python -m rag_regress` runs the same CLI when the `rag-regress` script is not on your `PATH`.
+
 `--pipeline` takes any callable as `package.module:function`, resolved from the current directory. It is called with each query and may return:
 
 - a list of document ids: `["doc-3", "doc-7"]`
