@@ -121,6 +121,19 @@ def invoke(*args: str):
     return CliRunner().invoke(app, ["compare", *args])
 
 
+def test_update_baseline_when_candidate_is_the_baseline(tmp_path: Path) -> None:
+    base = save(make_run(ALL_RIGHT), tmp_path / "base.json")
+    original = base.read_text(encoding="utf-8")
+
+    result = invoke(
+        "--baseline", str(base), "--candidate", str(base), "--update-baseline"
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "already up to date" in result.output
+    assert base.read_text(encoding="utf-8") == original
+
+
 def test_cli_exit_codes_and_update_baseline(tmp_path: Path) -> None:
     base = save(make_run(ALL_RIGHT), tmp_path / "base.json")
     good = save(make_run(ALL_RIGHT), tmp_path / "good.json")

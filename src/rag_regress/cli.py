@@ -276,5 +276,9 @@ def compare(
             typer.echo("baseline not updated: the candidate regressed")
         raise typer.Exit(1)
     if update_baseline:
-        _write(baseline, lambda: shutil.copyfile(candidate, baseline))
-        typer.echo(f"updated {baseline}")
+        if _same_file(baseline, candidate):
+            # copyfile would raise SameFileError; there is nothing to copy.
+            typer.echo(f"{baseline} already up to date: it is the candidate")
+        else:
+            _write(baseline, lambda: shutil.copyfile(candidate, baseline))
+            typer.echo(f"updated {baseline}")
